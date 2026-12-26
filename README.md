@@ -19,6 +19,10 @@ Deterministic pricing and overbooking optimizer in pure TypeScript.
 
 Vertex finds the ticket price `p` and sales quota `Q` for a single event with fixed capacity `C`. It evaluates discrete normal demand and conditional binomial attendance directly in TypeScript with no Monte Carlo sampling and zero runtime dependencies.
 
+<p align="center">
+  <img src="assets/vertex-mental-model.png" alt="Vertex mental model" width="100%" />
+</p>
+
 ### Reference scenario (100 seats)
 
 Preset: [`STRESS_EXAMPLE`](src/data/presets.ts) (`C = 100`, base attendance `88%`, stress attendance `93%`, overflow limit `5%`).
@@ -101,24 +105,9 @@ Exported from [`src/model/index.ts`](src/model/index.ts):
 
 Core output fields (`EvaluationResult`): `expectedSales`, `expectedProfit`, `profitStdDev`, `expectedOccupied`, `expectedOverflow`, `baseRisk`, `stressRisk`, `scoreJ`, `baseFeasible`, `stressFeasible`.
 
-### Architecture
+### Project layout
 
 Dependencies flow strictly one way: `CLI -> Pipeline -> Model API`. `src/model/` and `src/data/` stay free of React, DOM, and Node-specific APIs.
-
-```mermaid
-flowchart LR
-    CLI["src/cli/reproduce.ts"] --> Pipeline["src/pipeline/compare.ts"]
-    Pipeline --> Model["src/model/index.ts"]
-    Pipeline --> Presets["src/data/presets.ts"]
-    Model --> Optimize["optimize.ts"]
-    Model --> Evaluate["evaluate.ts"]
-    Optimize --> Evaluate
-    Optimize --> Grid["grid.ts"]
-    Evaluate --> Dist["distributions.ts"]
-    Evaluate --> Valid["validation.ts"]
-    Grid --> Decimal["decimal.ts"]
-    Dist --> Decimal
-```
 
 | Path | Responsibility |
 | --- | --- |
@@ -152,6 +141,10 @@ See [`AGENTS.md`](AGENTS.md) for engine rules and regression test guidance.
 ## Bahasa Indonesia
 
 Vertex menghitung harga tiket `p` dan kuota penjualan `Q` untuk satu acara berkapasitas tetap `C`. Distribusi permintaan normal diskret dan kehadiran binomial bersyarat dihitung langsung dalam TypeScript murni tanpa sampel Monte Carlo dan tanpa dependensi runtime.
+
+<p align="center">
+  <img src="assets/vertex-mental-model.png" alt="Vertex mental model" width="100%" />
+</p>
 
 ### Skenario acuan (100 kursi)
 
@@ -235,24 +228,9 @@ Diekspor dari [`src/model/index.ts`](src/model/index.ts):
 
 Field utama pada `EvaluationResult`: `expectedSales`, `expectedProfit`, `profitStdDev`, `expectedOccupied`, `expectedOverflow`, `baseRisk`, `stressRisk`, `scoreJ`, `baseFeasible`, `stressFeasible`.
 
-### Arsitektur
+### Struktur proyek
 
 Arah dependensi satu arah: `CLI -> Pipeline -> Model API`. Modul `src/model/` dan `src/data/` bebas dari React, DOM, dan API khusus Node.
-
-```mermaid
-flowchart LR
-    CLI["src/cli/reproduce.ts"] --> Pipeline["src/pipeline/compare.ts"]
-    Pipeline --> Model["src/model/index.ts"]
-    Pipeline --> Presets["src/data/presets.ts"]
-    Model --> Optimize["optimize.ts"]
-    Model --> Evaluate["evaluate.ts"]
-    Optimize --> Evaluate
-    Optimize --> Grid["grid.ts"]
-    Evaluate --> Dist["distributions.ts"]
-    Evaluate --> Valid["validation.ts"]
-    Grid --> Decimal["decimal.ts"]
-    Dist --> Decimal
-```
 
 | Lokasi | Tanggung jawab |
 | --- | --- |
