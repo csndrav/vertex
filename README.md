@@ -1,67 +1,50 @@
-<div align="center">
-
 # Vertex
 
 Deterministic pricing and overbooking optimizer in pure TypeScript.
 
-[[https://img.shields.io/badge/TypeScript-~5.9-3178C6?style=flat-square&logo=typescript&logoColor=white]](tsconfig.json)
-[[https://img.shields.io/badge/Node.js-24+-339933?style=flat-square&logo=node.js&logoColor=white]](package.json)
-[[https://img.shields.io/badge/Target-ES2022-F7DF1E?style=flat-square&logo=javascript&logoColor=black]](tsconfig.json)
-[[https://img.shields.io/badge/runtime%20deps-0-111827?style=flat-square]](package.json)
-
 [English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
-
-</div>
-
----
 
 ## English
 
-Vertex finds the ticket price `p` and sales quota `Q` for a single event with fixed capacity `C`. It evaluates discrete normal demand and conditional binomial attendance directly in TypeScript with no Monte Carlo sampling and zero runtime dependencies.
+Vertex finds a ticket price `p` and sales quota `Q` for a single event with fixed capacity `C`. It computes discrete normal demand and conditional binomial attendance directly in TypeScript with no random sampling and no runtime dependencies.
 
 <p align="center">
   <img src="assets/vertex-mental-model.png" alt="Vertex mental model" width="100%" />
 </p>
 
-### Reference scenario (100 seats)
+### 100 seat example
 
-Preset: [`STRESS_EXAMPLE`](src/data/presets.ts) (`C = 100`, base attendance `88%`, stress attendance `93%`, overflow limit `5%`).
+From [`STRESS_EXAMPLE`](src/data/presets.ts): `C = 100`, base attendance `88%`, stress attendance `93%`, overflow limit `5%`.
 
-| Policy | Price | Quota | Expected profit | Risk @ 88% | Risk @ 93% |
+| Policy | Price | Quota | Expected profit | Risk at 88% | Risk at 93% |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `withoutOverbooking` | 111 | 100 | 5,164.95 | 0% | 0% |
 | `base` | 107 | 112 | 5,235.70 | 2.27% | 9.92% |
 | `stress` | 108 | 107 | 5,220.70 | 0.25% | 4.73% |
 
 <p align="center">
-  <img src="assets/vertex-tradeoff.png" alt="Vertex profit and overflow risk tradeoff for the 100 seat reference scenario" width="100%" />
+  <img src="assets/vertex-tradeoff.png" alt="Expected profit and overflow risk across sales quotas" width="100%" />
 </p>
 
-At `Q = 112`, risk reaches 9.92% under 93% attendance. Keeping overflow risk at or below 5% in both scenarios lowers quota by 5 tickets, raises price by 1 unit, and reduces expected profit in the base scenario by 15.00 units.
+At `Q = 112`, overflow risk reaches 9.92% under 93% attendance. Keeping risk at or below 5% in both scenarios drops quota by 5 tickets, adds 1 unit to price, and lowers expected profit by 15.00 units.
 
 ### Model
 
-For ticket price `p` and integer quota `Q`:
-
-- **Sales:** Pre-truncation demand is normal with mean $\mu(p) = a - bp$ and standard deviation $\sigma$, floored to integers and capped at `Q`.
-- **Attendance:** Conditional on `S = s` tickets sold, attendees follow $A \mid S = s \sim \text{Binomial}(s, r)$ independently.
-- **Cost:** Variable cost applies to all attendees. Linear and quadratic overflow penalties apply only to attendance above `C`. Fixed cost applies even when `Q = 0`.
-- **Objective:**
+- Demand before truncation is normal with mean $\mu(p) = a - bp$ and standard deviation $\sigma$. Sales are floored to integers and capped at `Q`.
+- Given `S = s` tickets sold, attendance follows $A \mid S = s \sim \text{Binomial}(s, r)$ independently.
+- Variable cost applies to all attendees. Linear and quadratic overflow penalties apply only above capacity `C`. Fixed cost applies even when `Q = 0`.
+- Objective:
 
 $$J(p, Q) = \mathbb{E}[\Pi(p, Q)] - \lambda \cdot \operatorname{Var}(\Pi(p, Q))$$
 
-- **Constraints:** `base` enforces $\mathbb{P}(A > C) \le \alpha$ at `showUpRate`. `stress` enforces it at both `showUpRate` and `stressShowUpRate` while maximizing the base score `J`.
-- **Tie-breaking:** Candidates within `SCORE_TOLERANCE = 1e-9` of the global maximum pick the smallest `quota`, then the lowest `price`.
+- `base` enforces $\mathbb{P}(A > C) \le \alpha$ at `showUpRate`. `stress` enforces it at both `showUpRate` and `stressShowUpRate`, while still scoring on the base scenario.
+- Ties within `1e-9` of the best score pick the smallest `quota`, then the lowest `price`.
 
-> [!IMPORTANT]
-> **Assumptions & limits**
-> - Fixed single price throughout the sales window; `maxPrice` must sit on the grid and stay below `demandIntercept / priceSensitivity`.
-> - Independent buyer attendance with identical probability (no correlated group arrivals or cancellations).
-> - Current caps: `MAX_GRID_SIZE = 200_000` price/quota pairs and `MAX_TABLE_QUOTA = 1000`.
+Limits: fixed single price (`maxPrice` on the grid and below `demandIntercept / priceSensitivity`), independent buyer attendance, `MAX_GRID_SIZE = 200_000`, `MAX_TABLE_QUOTA = 1000`.
 
-### Quickstart
+### Run
 
-Requires **Node.js 24+** (reference run: Node.js `24.11.0`, npm `11.6.1`).
+Requires Node.js 24+ (reference run: Node.js `24.11.0`, npm `11.6.1`).
 
 ```sh
 npm ci
@@ -70,9 +53,7 @@ npm test
 npm run --silent reproduce
 ```
 
-`reproduce` prints one JSON report containing `modelVersion`, `units`, `input`, `gridSize` (141 prices × 121 quotas = 17,061 pairs), and unrounded results for `withoutOverbooking`, `base`, and `stress`.
-
-Programmatic usage from the repo root:
+`reproduce` writes one JSON report to stdout with `modelVersion`, `units`, `input`, `gridSize` (17,061 pairs), and unrounded results for `withoutOverbooking`, `base`, and `stress`.
 
 ```js
 const { STRESS_EXAMPLE } = await import("./src/data/presets.ts");
@@ -87,104 +68,66 @@ console.table([base.withoutOverbooking, base.best, stress.best]);
 console.log(manual.baseFeasible, manual.stressFeasible); // true false
 ```
 
-Rates are proportions (for example `0.05` for 5%). Full types live in [`src/model/types.ts`](src/model/types.ts).
+Rates are proportions (`0.05` means 5%). See [`src/model/types.ts`](src/model/types.ts) for all fields.
 
-### API
+### API and layout
 
-Exported from [`src/model/index.ts`](src/model/index.ts):
+Exports in [`src/model/index.ts`](src/model/index.ts): `evaluateScenario`, `optimizeScenario`, `ModelError`, `SCORE_TOLERANCE`, `MAX_GRID_SIZE`, `MAX_TABLE_QUOTA`. For all three policies at once, use `comparePolicies` from [`src/pipeline/compare.ts`](src/pipeline/compare.ts).
 
-| Symbol | Role |
+| Path | What it does |
 | --- | --- |
-| `evaluateScenario(input, decision)` | Evaluate one `{ price, quota }` pair, including prices between grid steps inside `[minPrice, maxPrice]`. |
-| `optimizeScenario(input, mode)` | Search the full grid in `"base"` or `"stress"` mode. |
-| `comparePolicies(scenario)` | Helper in [`src/pipeline/compare.ts`](src/pipeline/compare.ts) returning all three policies with metadata. |
-| `ModelError` | `RangeError` subclass with typed `code` and `field`. |
-| `SCORE_TOLERANCE` | Tie-breaking tolerance (`1e-9`). |
-| `MAX_GRID_SIZE` | Grid pair limit (`200_000`). |
-| `MAX_TABLE_QUOTA` | Attendance table quota limit (`1000`). |
-
-Core output fields (`EvaluationResult`): `expectedSales`, `expectedProfit`, `profitStdDev`, `expectedOccupied`, `expectedOverflow`, `baseRisk`, `stressRisk`, `scoreJ`, `baseFeasible`, `stressFeasible`.
-
-### Project layout
-
-Dependencies flow strictly one way: `CLI -> Pipeline -> Model API`. `src/model/` and `src/data/` stay free of React, DOM, and Node-specific APIs.
-
-| Path | Responsibility |
-| --- | --- |
-| `src/model/index.ts` | Public engine API |
-| `src/model/types.ts` | Input/output types, `ValidationCode`, `ModelError` |
-| `src/model/decimal.ts` | Decimal scaling for demand thresholds and grid indices |
-| `src/model/grid.ts` | Price index generation, quota limits, `MAX_GRID_SIZE` check |
-| `src/model/validation.ts` | Input/decision validation and `MAX_TABLE_QUOTA` guard |
-| `src/model/distributions.ts` | Normal upper tail, discrete sales mass, binomial attendance table |
-| `src/model/evaluate.ts` | `prepareEvaluator` and weighted Welford moment accumulation |
-| `src/model/optimize.ts` | Constraint filtering, tie-breaking, capped-quota baseline |
+| `src/model/` | Pure ES2022 engine (`decimal.ts`, `grid.ts`, `validation.ts`, `distributions.ts`, `evaluate.ts`, `optimize.ts`, `types.ts`) |
 | `src/data/presets.ts` | `MODEL_VERSION`, `MODEL_UNITS`, `PDF_PRESET`, `STRESS_EXAMPLE` |
-| `src/pipeline/compare.ts` | Three-policy comparison report |
-| `src/cli/reproduce.ts` | JSON CLI runner |
-| `benchmarks/optimize.ts` | Median and p95 latency checks across 7 workloads |
-| `tests/` | `node:test` suites for math, validation, CLI, and ES2022 isolation |
+| `src/pipeline/compare.ts` | Builds the three policy comparison object |
+| `src/cli/reproduce.ts` | Prints the reference JSON report |
+| `benchmarks/optimize.ts` | Median and p95 latency across 7 workloads |
+| `tests/` | `node:test` checks for math, validation, CLI, and ES2022 isolation |
 
-### Commands
-
-| Command | Purpose |
-| --- | --- |
-| `npm run typecheck` | Type check with `tsc --noEmit` |
-| `npm test` | Run reference, numerical, validation, and architecture tests |
-| `npm run benchmark` | Measure median and p95 optimization latency |
-| `npm run --silent reproduce` | Emit reference JSON report to stdout |
-
-See [`AGENTS.md`](AGENTS.md) for engine rules and regression test guidance.
+Commands: `npm run typecheck`, `npm test`, `npm run benchmark`, `npm run --silent reproduce`. Engine rules are in [`AGENTS.md`](AGENTS.md).
 
 ---
 
 ## Bahasa Indonesia
 
-Vertex menghitung harga tiket `p` dan kuota penjualan `Q` untuk satu acara berkapasitas tetap `C`. Distribusi permintaan normal diskret dan kehadiran binomial bersyarat dihitung langsung dalam TypeScript murni tanpa sampel Monte Carlo dan tanpa dependensi runtime.
+Vertex menghitung harga tiket `p` dan kuota penjualan `Q` untuk satu acara berkapasitas tetap `C`. Permintaan normal diskret dan kehadiran binomial bersyarat dihitung langsung dalam TypeScript murni tanpa sampel acak dan tanpa dependensi runtime.
 
 <p align="center">
   <img src="assets/vertex-mental-model.png" alt="Vertex mental model" width="100%" />
 </p>
 
-### Skenario acuan (100 kursi)
+### Contoh 100 kursi
 
-Preset: [`STRESS_EXAMPLE`](src/data/presets.ts) (`C = 100`, kehadiran dasar `88%`, kehadiran tekanan `93%`, batas risiko overflow `5%`).
+Dari [`STRESS_EXAMPLE`](src/data/presets.ts): `C = 100`, kehadiran dasar `88%`, kehadiran tekanan `93%`, batas overflow `5%`.
 
-| Kebijakan | Harga | Kuota | Ekspektasi profit | Risiko @ 88% | Risiko @ 93% |
+| Kebijakan | Harga | Kuota | Ekspektasi profit | Risiko pada 88% | Risiko pada 93% |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `withoutOverbooking` | 111 | 100 | 5.164,95 | 0% | 0% |
 | `base` | 107 | 112 | 5.235,70 | 2,27% | 9,92% |
 | `stress` | 108 | 107 | 5.220,70 | 0,25% | 4,73% |
 
 <p align="center">
-  <img src="assets/vertex-tradeoff.png" alt="Tradeoff eksak profit dan risiko overflow Vertex pada skenario acuan 100 kursi" width="100%" />
+  <img src="assets/vertex-tradeoff.png" alt="Ekspektasi profit dan risiko overflow terhadap kuota penjualan" width="100%" />
 </p>
 
-Pada `Q = 112`, risiko naik menjadi 9,92% saat tingkat kehadiran mencapai 93%. Menjaga batas risiko maksimal 5% di kedua skenario menurunkan kuota 5 tiket, menaikkan harga 1 satuan, dan mengurangi ekspektasi profit dasar sebesar 15,00 satuan.
+Pada `Q = 112`, risiko naik menjadi 9,92% saat kehadiran 93%. Jika batas 5% dipakai di kedua skenario, kuota turun 5 tiket, harga naik 1 satuan, dan ekspektasi profit turun 15,00 satuan.
 
 ### Model
 
-Untuk harga tiket `p` dan kuota bilangan bulat `Q`:
-
-- **Penjualan:** Permintaan sebelum pemotongan berdistribusi normal dengan rata-rata $\mu(p) = a - bp$ dan simpangan baku $\sigma$, dibulatkan ke bawah lalu dibatasi pada `Q`.
-- **Kehadiran:** Untuk `S = s` tiket terjual, peserta hadir mengikuti $A \mid S = s \sim \text{Binomial}(s, r)$ secara independen.
-- **Biaya:** Biaya variabel berlaku untuk semua yang hadir. Penalti linear dan kuadratik hanya berlaku pada peserta di atas kapasitas `C`. Biaya tetap tetap dihitung saat `Q = 0`.
-- **Objektif:**
+- Permintaan sebelum pemotongan berdistribusi normal dengan rata rata $\mu(p) = a - bp$ dan simpangan baku $\sigma$. Penjualan dibulatkan ke bawah dan dibatasi pada `Q`.
+- Untuk `S = s` tiket terjual, kehadiran mengikuti $A \mid S = s \sim \text{Binomial}(s, r)$ secara independen.
+- Biaya variabel dihitung untuk semua yang hadir. Penalti linear dan kuadratik hanya dikenakan di atas kapasitas `C`. Biaya tetap tetap dihitung saat `Q = 0`.
+- Objektif:
 
 $$J(p, Q) = \mathbb{E}[\Pi(p, Q)] - \lambda \cdot \operatorname{Var}(\Pi(p, Q))$$
 
-- **Kendala:** Mode `base` membatasi $\mathbb{P}(A > C) \le \alpha$ pada `showUpRate`. Mode `stress` membatasinya di `showUpRate` sekaligus `stressShowUpRate`, sambil tetap memaksimalkan skor dasar `J`.
-- **Pemecah seri:** Kandidat dalam toleransi `SCORE_TOLERANCE = 1e-9` dari skor maksimum global dipilih dari `quota` terkecil, lalu `price` terendah.
+- `base` membatasi $\mathbb{P}(A > C) \le \alpha$ pada `showUpRate`. `stress` membatasinya di kedua tingkat kehadiran sambil tetap memakai skor dasar `J`.
+- Seri dalam toleransi `1e-9` dari skor tertinggi dipilih dari `quota` terkecil, lalu `price` terendah.
 
-> [!IMPORTANT]
-> **Asumsi dan batas**
-> - Satu harga tetap selama periode penjualan; `maxPrice` harus jatuh tepat di titik kisi dan kurang dari `demandIntercept / priceSensitivity`.
-> - Setiap pembeli hadir independen dengan peluang sama (tidak memodelkan kedatangan atau pembatalan berkelompok).
-> - Batas saat ini: `MAX_GRID_SIZE = 200_000` pasangan harga/kuota dan `MAX_TABLE_QUOTA = 1000`.
+Batas: satu harga tetap (`maxPrice` di kisi dan di bawah `demandIntercept / priceSensitivity`), kehadiran pembeli independen, `MAX_GRID_SIZE = 200_000`, `MAX_TABLE_QUOTA = 1000`.
 
-### Mulai cepat
+### Jalankan
 
-Membutuhkan **Node.js 24+** (pengujian acuan: Node.js `24.11.0`, npm `11.6.1`).
+Butuh Node.js 24+ (acuan: Node.js `24.11.0`, npm `11.6.1`).
 
 ```sh
 npm ci
@@ -193,9 +136,7 @@ npm test
 npm run --silent reproduce
 ```
 
-Perintah `reproduce` mencetak satu laporan JSON berisi `modelVersion`, `units`, `input`, `gridSize` (141 harga × 121 kuota = 17.061 pasangan), serta hasil presisi penuh untuk `withoutOverbooking`, `base`, dan `stress`.
-
-Contoh pemakaian langsung dari root repo:
+`reproduce` mencetak laporan JSON ke stdout berisi `modelVersion`, `units`, `input`, `gridSize` (17.061 pasangan), serta hasil tanpa pembulatan untuk `withoutOverbooking`, `base`, dan `stress`.
 
 ```js
 const { STRESS_EXAMPLE } = await import("./src/data/presets.ts");
@@ -210,57 +151,19 @@ console.table([base.withoutOverbooking, base.best, stress.best]);
 console.log(manual.baseFeasible, manual.stressFeasible); // true false
 ```
 
-Masukkan seluruh persentase sebagai proporsi (contoh `0.05` untuk 5%). Daftar tipe lengkap ada di [`src/model/types.ts`](src/model/types.ts).
+Masukkan persentase sebagai proporsi (`0.05` untuk 5%). Semua field ada di [`src/model/types.ts`](src/model/types.ts).
 
-### API
+### API dan struktur
 
-Diekspor dari [`src/model/index.ts`](src/model/index.ts):
+Ekspor di [`src/model/index.ts`](src/model/index.ts): `evaluateScenario`, `optimizeScenario`, `ModelError`, `SCORE_TOLERANCE`, `MAX_GRID_SIZE`, `MAX_TABLE_QUOTA`. Untuk langsung mengambil ketiga kebijakan sekaligus, pakai `comparePolicies` dari [`src/pipeline/compare.ts`](src/pipeline/compare.ts).
 
-| Simbol | Fungsi |
+| Lokasi | Isi |
 | --- | --- |
-| `evaluateScenario(input, decision)` | Mengevaluasi satu pasangan `{ price, quota }`, termasuk harga di antara titik kisi selama dalam `[minPrice, maxPrice]`. |
-| `optimizeScenario(input, mode)` | Mencari optimum pada seluruh kisi dengan mode `"base"` atau `"stress"`. |
-| `comparePolicies(scenario)` | Helper di [`src/pipeline/compare.ts`](src/pipeline/compare.ts) untuk mengambil ketiga kebijakan beserta metadata. |
-| `ModelError` | Subkelas `RangeError` dengan properti bertipe `code` dan `field`. |
-| `SCORE_TOLERANCE` | Toleransi pemecah seri (`1e-9`). |
-| `MAX_GRID_SIZE` | Batas pasangan kisi (`200_000`). |
-| `MAX_TABLE_QUOTA` | Batas kuota tabel kehadiran (`1000`). |
-
-Field utama pada `EvaluationResult`: `expectedSales`, `expectedProfit`, `profitStdDev`, `expectedOccupied`, `expectedOverflow`, `baseRisk`, `stressRisk`, `scoreJ`, `baseFeasible`, `stressFeasible`.
-
-### Struktur proyek
-
-Arah dependensi satu arah: `CLI -> Pipeline -> Model API`. Modul `src/model/` dan `src/data/` bebas dari React, DOM, dan API khusus Node.
-
-| Lokasi | Tanggung jawab |
-| --- | --- |
-| `src/model/index.ts` | API publik mesin |
-| `src/model/types.ts` | Tipe input/output, `ValidationCode`, `ModelError` |
-| `src/model/decimal.ts` | Skala desimal untuk ambang permintaan dan indeks kisi |
-| `src/model/grid.ts` | Pembentukan indeks harga, batas kuota, cek `MAX_GRID_SIZE` |
-| `src/model/validation.ts` | Validasi input/keputusan dan batas `MAX_TABLE_QUOTA` |
-| `src/model/distributions.ts` | Ekor normal atas, massa penjualan diskret, tabel kehadiran binomial |
-| `src/model/evaluate.ts` | `prepareEvaluator` dan akumulasi momen Welford berbobot |
-| `src/model/optimize.ts` | Penyaringan kendala, pemecah seri, pembanding tanpa overbooking |
+| `src/model/` | Mesin ES2022 murni (`decimal.ts`, `grid.ts`, `validation.ts`, `distributions.ts`, `evaluate.ts`, `optimize.ts`, `types.ts`) |
 | `src/data/presets.ts` | `MODEL_VERSION`, `MODEL_UNITS`, `PDF_PRESET`, `STRESS_EXAMPLE` |
-| `src/pipeline/compare.ts` | Laporan perbandingan tiga kebijakan |
-| `src/cli/reproduce.ts` | Runner CLI penghasil JSON |
-| `benchmarks/optimize.ts` | Pengukuran latensi median dan p95 pada 7 beban kerja |
-| `tests/` | Pengujian `node:test` untuk perhitungan, validasi, CLI, dan isolasi ES2022 |
+| `src/pipeline/compare.ts` | Pembentuk objek perbandingan tiga kebijakan |
+| `src/cli/reproduce.ts` | Pencetak laporan JSON acuan |
+| `benchmarks/optimize.ts` | Median dan p95 latensi untuk 7 beban kerja |
+| `tests/` | Pengujian `node:test` untuk hitungan, validasi, CLI, dan isolasi ES2022 |
 
-### Perintah
-
-| Perintah | Fungsi |
-| --- | --- |
-| `npm run typecheck` | Cek tipe dengan `tsc --noEmit` |
-| `npm test` | Jalankan pengujian acuan, numerik, validasi, dan arsitektur |
-| `npm run benchmark` | Ukur latensi median dan p95 optimasi |
-| `npm run --silent reproduce` | Cetak laporan JSON acuan ke stdout |
-
-Lihat [`AGENTS.md`](AGENTS.md) untuk aturan perubahan mesin dan pengujian regresi.
-
-<div align="center">
-
-[English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
-
-</div>
+Perintah: `npm run typecheck`, `npm test`, `npm run benchmark`, `npm run --silent reproduce`. Aturan mesin ada di [`AGENTS.md`](AGENTS.md).
